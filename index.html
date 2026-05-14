@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VNTRD — Fashion Store</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- EmailJS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+
+<!-- ============================================================
+  ⚙️  KONFIGURASI — Isi bagian ini sebelum deploy
+  ============================================================ -->
+<script>
+  /* ----- EmailJS -------------------------------------------------
+     1. Daftar di https://www.emailjs.com  (gratis 200 email/bln)
+     2. Buat Email Service  → salin Service ID
+     3. Buat Email Template → salin Template ID
+        Variabel yg tersedia di template:
+          {{order_id}}, {{customer_name}}, {{customer_email}},
+          {{customer_phone}}, {{customer_address}}, {{customer_city}},
+          {{items_detail}}, {{subtotal}}, {{shipping_cost}},
+          {{discount}}, {{grand_total}}, {{payment_method}},
+          {{shipping_method}}, {{notes}}, {{order_date}}
+     4. Salin Public Key dari Account > API Keys
+  ---------------------------------------------------------------- */
+  const EMAILJS_PUBLIC_KEY  = 'YOUR_PUBLIC_KEY';   // ← Ganti ini
+  const EMAILJS_SERVICE_ID  = 'YOUR_SERVICE_ID';   // ← Ganti ini
+  const EMAILJS_TEMPLATE_ID = 'YOUR_TEMPLATE_ID';  // ← Ganti ini
+
+  /* ----- WhatsApp Admin ------------------------------------------
+     Isi nomor HP admin dengan kode negara (tanpa + atau spasi)
+     Contoh: 6281234567890  (Indonesia +62, lalu nomor)
+  ---------------------------------------------------------------- */
+  const ADMIN_WA_NUMBER = '6281234567890';          // ← Ganti ini
+
+  /* ----- Kode Promo ----------------------------------------------
+     Format: { 'KODE': persentase_diskon }
+  ---------------------------------------------------------------- */
+  const PROMO_CODES = {
+    'VNTRD10'  : 10,
+    'FASHION20' : 20,
+    'NEWUSER15' : 15,
+  };
+</script>
+
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        display : ['Bebas Neue', 'sans-serif'],
+        body    : ['DM Sans', 'sans-serif'],
+      },
+      colors: {
+        cream      : '#F7F5F0',
+        'cream-md' : '#EDEBE4',
+        'cream-dk' : '#E0DDD5',
+        charcoal   : '#1A1A1A',
+        muted      : '#8A8680',
+        gold       : '#C9A96E',
+        'gold-lt'  : '#E8D5B0',
+      },
+    }
+  }
+}
+</script>
+
+<!-- ============================  STYLES  ============================ -->
+<style>
+* { font-family: 'DM Sans', sans-serif; box-sizing: border-box; }
+.font-display { font-family: 'Bebas Neue', sans-serif; }
+
+/* ---------- Scrollbar ---------- */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: #F7F5F0; }
+::-webkit-scrollbar-thumb { background: #C9A96E; border-radius: 2px; }
+
+/* ---------- Base ---------- */
+body { background:#F7F5F0; overflow-x:hidden; }
+input, select, textarea {
+  outline: none;
+  transition: border-color .2s;
+}
+input:focus, select:focus, textarea:focus { border-color: #C9A96E !important; }
+select { appearance: none; }
+
+/* ---------- Pages ---------- */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ---------- Sidebar Cart ---------- */
+#cart-sidebar {
+  transform: translateX(100%);
+  transition: transform .4s cubic-bezier(.25,.46,.45,.94);
+}
+#cart-sidebar.open { transform: translateX(0); }
+
+/* ---------- Overlay ---------- */
+#overlay {
+  opacity:0; pointer-events:none;
+  transition: opacity .3s ease;
+}
+#overlay.show { opacity:1; pointer-events:all; }
+
+/* ---------- Nav link underline animation ---------- */
+.nav-link { position: relative; }
+.nav-link::after {
+  content:''; position:absolute; bottom:-2px; left:0;
+  width:0; height:1px; background:#1A1A1A;
+  transition: width .25s ease;
+}
+.nav-link:hover::after { width:100%; }
+
+/* ---------- Product card ---------- */
+.product-img-wrapper { overflow: hidden; }
+.product-img-wrapper img { transition: transform .5s ease; }
+.product-card:hover .product-img-wrapper img { transform: scale(1.06); }
+.quick-add-bar {
+  transform: translateY(100%);
+  transition: transform .3s ease;
+}
+.product-card:hover .quick-add-bar { transform: translateY(0); }
+
+/* ---------- Search bar collapse ---------- */
+#search-bar {
+  max-height: 0; overflow: hidden;
+  transition: max-height .35s ease;
+}
+#search-bar.open { max-height: 80px; }
+
+/* ---------- Qty buttons ---------- */
+.qty-btn { transition: background .15s, color .15s; }
+.qty-btn:hover { background:#1A1A1A; color:#F7F5F0; }
+
+/* ---------- Primary button ---------- */
+.btn-primary {
+  background:#1A1A1A; color:#F7F5F0;
+  transition: background .2s, transform .15s;
+}
+.btn-primary:hover  { background:#C9A96E; }
+.btn-primary:active { transform: scale(.97); }
+
+/* ---------- Toast ---------- */
+#toast {
+  transform: translateY(80px); opacity:0;
+  transition: all .35s cubic-bezier(.34,1.56,.64,1);
+  pointer-events: none;
+}
+#toast.show { transform: translateY(0); opacity:1; pointer-events:all; }
+
+/* ---------- WhatsApp pulse ---------- */
+@keyframes wa-pulse {
+  0%,100% { box-shadow: 0 0 0 0 rgba(37,211,102,.4); }
+  50%      { box-shadow: 0 0 0 14px rgba(37,211,102,0); }
+}
+#wa-float { animation: wa-pulse 2.5s infinite; }
+
+/* ---------- Payment option cards ---------- */
+.pay-opt input[type="radio"]:checked + label {
+  border-color:#1A1A1A;
+  background:#1A1A1A;
+  color:#F7F5F0;
+}
+.pay-opt label { cursor:pointer; transition: all .2s; }
+.pay-opt label svg { transition: stroke .2s; }
+.pay-opt input[type="radio"]:checked + label svg { stroke:#F7F5F0; }
+
+/* ---------- Shipping radio ---------- */
+.ship-dot { transition: opacity .15s; }
+
+/* ---------- Login tab ---------- */
+.auth-tab.active {
+  color:#1A1A1A;
+  border-bottom:2px solid #C9A96E;
+}
+
+/* ---------- Marquee ---------- */
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.marquee-track { animation: marquee 22s linear infinite; }
+
+/* ---------- Filter button active ---------- */
+.filter-btn.is-active {
+  background:#1A1A1A;
+  color:#F7F5F0;
+  border-color:#1A1A1A;
+}
+
+/* ---------- Checkmark success animation ---------- */
+@keyframes drawCheck {
+  from { stroke-dashoffset: 80; }
+  to   { stroke-dashoffset: 0; }
+}
+.check-path {
+  stroke-dasharray: 80;
+  stroke-dashoffset: 80;
+  animation: drawCheck .7s ease forwards .4s;
+}
+
+/* ---------- Loader spinner ---------- */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  width:18px; height:18px;
+  border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;
+  border-radius:50%;
+  animation: spin .7s linear infinite;
+  display:inline-block;
+}
+
+/* ---------- Badge ---------- */
+.badge {
+  font-size:9px; letter-spacing:.1em;
+  padding:2px 7px;
+  text-transform:uppercase;
+}
+
+/* ---------- Modal overlay ---------- */
+.modal-wrap {
+  display:none;
+  position:fixed; inset:0; z-index:200;
+  background:rgba(26,26,26,.65);
+  align-items:center; justify-content:center;
+}
+.modal-wrap.open { display:flex; }
+
+/* ---------- Input group with icon ---------- */
+.input-icon-wrap { position:relative; }
+.input-icon-wrap input { padding-left:2.5rem; }
+.input-icon-wrap .input-icon {
+  position:absolute; left:.75rem; top:50%;
+  transform:translateY(-50%);
+  color:#8A8680; pointer-events:none;
+}
+.input-icon-wrap .input-eye {
+  position:absolute; right:.75rem; top:50%;
+  transform:translateY(-50%);
+  cursor:pointer; color:#8A8680;
+}
+
+/* ---------- Progress steps ---------- */
+.step-dot.done  { background:#C9A96E; border-color:#C9A96E; }
+.step-dot.active{ border-color:#1A1A1A; }
+.step-line.done { background:#C9A96E; }
+</style>
+</head>
+<body>
+
+<!-- ======================================================
+     OVERLAY (shared for cart & modals)
+     ====================================================== -->
+<div id="overlay" class="fixed inset-0 bg-black/40 z-40" onclick="handleOverlayClick()"></div>
+
+<!-- ======================================================
+     TOAST NOTIFICATION
+     ====================================================== -->
+<div id="toast" class="fixed bottom-24 right-6 z-[300] bg-charcoal text-cream text-sm px-5 py-3 flex items-center gap-3 max-w-xs">
+  <svg id="toast-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
+    <circle cx="8" cy="8" r="7" stroke="#C9A96E" stroke-width="1.2"/>
+    <path d="M4.5 8L7 10.5L11.5 5.5" stroke="#C9A96E" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>
+  <span id="toast-msg">Item ditambahkan</span>
+</div>
+
+<!-- ======================================================
+     FORGOT PASSWORD MODAL
+     ====================================================== -->
+<div id="modal-forgot" class="modal-wrap" onclick="if(event.target===this)closeForgot()">
+  <div class="bg-cream w-full max-w-md mx-4 p-8">
+    <p class="font-display text-3xl tracking-widest text-charcoal mb-1">RESET PASSWORD</p>
+    <p class="text-xs text-muted tracking-wide mb-6">Masukkan email kamu, kami kirimkan link reset.</p>
+    <div class="input-icon-wrap mb-4">
+      <svg class="input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="1" y="3" width="14" height="10" rx="1.5"/><path d="M1 4l7 5 7-5"/></svg>
+      <input id="forgot-email" type="email" placeholder="Email kamu"
+        class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+    </div>
+    <button onclick="submitForgot()" class="btn-primary w-full py-3.5 text-xs tracking-widest uppercase font-medium mb-3">Kirim Link Reset</button>
+    <button onclick="closeForgot()" class="w-full text-center text-xs tracking-widest uppercase text-charcoal/40 hover:text-charcoal transition-colors py-1">Kembali</button>
+  </div>
+</div>
+
+<!-- ======================================================
+     NAVBAR  (hidden on auth pages, shown via JS)
+     ====================================================== -->
+<header id="navbar" class="fixed top-0 left-0 right-0 z-30 bg-cream/95 backdrop-blur-sm border-b border-charcoal/10 hidden">
+  <div class="max-w-7xl mx-auto px-5 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+
+      <!-- Logo -->
+      <button onclick="showPage('home')" class="font-display text-[28px] tracking-widest text-charcoal leading-none select-none">VNTRD</button>
+
+      <!-- Desktop nav -->
+      <nav class="hidden md:flex items-center gap-8">
+        <button onclick="filterCat('all')"    class="cat-tab nav-link text-[11px] tracking-widest uppercase text-charcoal/60 pb-0.5" data-cat="all">All</button>
+        <button onclick="filterCat('men')"    class="cat-tab nav-link text-[11px] tracking-widest uppercase text-charcoal/60 pb-0.5" data-cat="men">Men</button>
+        <button onclick="filterCat('women')"  class="cat-tab nav-link text-[11px] tracking-widest uppercase text-charcoal/60 pb-0.5" data-cat="women">Women</button>
+        <button onclick="filterCat('kids')"   class="cat-tab nav-link text-[11px] tracking-widest uppercase text-charcoal/60 pb-0.5" data-cat="kids">Kids</button>
+      </nav>
+
+      <!-- Icon cluster -->
+      <div class="flex items-center gap-3.5">
+        <!-- Search -->
+        <button onclick="toggleSearch()" aria-label="Cari" class="p-1 text-charcoal/60 hover:text-charcoal transition-colors">
+          <svg width="19" height="19" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.5"/><path d="M13 13L17 17"/></svg>
+        </button>
+        <!-- Cart -->
+        <button onclick="openCart()" aria-label="Keranjang" class="relative p-1 text-charcoal/60 hover:text-charcoal transition-colors">
+          <svg width="19" height="19" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 2L2.5 6v11a1 1 0 001 1h12a1 1 0 001-1V6l-3-4z"/><path d="M2.5 6h14M12.5 10a3 3 0 11-6 0"/></svg>
+          <span id="cart-count" class="absolute -top-1 -right-1 w-[18px] h-[18px] bg-gold text-white text-[9px] font-semibold rounded-full items-center justify-center hidden flex">0</span>
+        </button>
+        <!-- User avatar -->
+        <button onclick="toggleUserMenu()" id="user-avatar-btn" class="w-7 h-7 bg-charcoal rounded-full flex items-center justify-center text-cream text-[10px] font-semibold tracking-wider uppercase">
+          <span id="user-initials">?</span>
+        </button>
+        <!-- Mobile hamburger -->
+        <button onclick="toggleMobileNav()" class="md:hidden p-1 text-charcoal/60">
+          <svg width="19" height="19" viewBox="0 0 19 19" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5h15M2 9.5h15M2 14h15"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search bar -->
+    <div id="search-bar">
+      <div class="py-3">
+        <input id="search-input" type="text" placeholder="Cari produk, kategori..."
+          oninput="onSearch(this.value)"
+          class="w-full bg-transparent border-b border-charcoal/20 text-sm pb-2 px-0 text-charcoal placeholder-charcoal/40">
+      </div>
+    </div>
+
+    <!-- Mobile nav -->
+    <div id="mobile-nav" class="hidden md:hidden border-t border-charcoal/10 py-4 flex flex-col gap-3">
+      <button onclick="filterCat('all');closeMobileNav()"   class="text-left text-[11px] tracking-widest uppercase text-charcoal/60 py-1">All</button>
+      <button onclick="filterCat('men');closeMobileNav()"   class="text-left text-[11px] tracking-widest uppercase text-charcoal/60 py-1">Men</button>
+      <button onclick="filterCat('women');closeMobileNav()" class="text-left text-[11px] tracking-widest uppercase text-charcoal/60 py-1">Women</button>
+      <button onclick="filterCat('kids');closeMobileNav()"  class="text-left text-[11px] tracking-widest uppercase text-charcoal/60 py-1">Kids</button>
+      <hr class="border-charcoal/10">
+      <button onclick="logoutUser();closeMobileNav()" class="text-left text-[11px] tracking-widest uppercase text-red-500 py-1">Logout</button>
+    </div>
+  </div>
+
+  <!-- User dropdown menu -->
+  <div id="user-menu" class="hidden absolute top-16 right-4 lg:right-8 bg-cream border border-charcoal/10 shadow-lg w-52 z-50">
+    <div class="px-4 py-3 border-b border-charcoal/10">
+      <p id="menu-user-name" class="text-sm font-medium text-charcoal truncate">—</p>
+      <p id="menu-user-email" class="text-[11px] text-muted truncate">—</p>
+    </div>
+    <div class="py-1">
+      <button class="w-full text-left px-4 py-2.5 text-xs tracking-wide text-charcoal/70 hover:text-charcoal hover:bg-cream-md transition-colors">Riwayat Pesanan</button>
+      <button class="w-full text-left px-4 py-2.5 text-xs tracking-wide text-charcoal/70 hover:text-charcoal hover:bg-cream-md transition-colors">Akun Saya</button>
+      <button onclick="logoutUser()" class="w-full text-left px-4 py-2.5 text-xs tracking-wide text-red-500 hover:bg-cream-md transition-colors">Logout</button>
+    </div>
+  </div>
+</header>
+
+<!-- ======================================================
+     CART SIDEBAR
+     ====================================================== -->
+<aside id="cart-sidebar" class="fixed top-0 right-0 bottom-0 w-full max-w-[420px] bg-cream z-50 flex flex-col shadow-2xl">
+  <!-- Header -->
+  <div class="flex items-center justify-between px-6 py-5 border-b border-charcoal/10">
+    <div>
+      <h2 class="font-display text-2xl tracking-widest text-charcoal">KERANJANG</h2>
+      <p id="cart-hd-count" class="text-[11px] text-muted tracking-wider mt-0.5">0 item</p>
+    </div>
+    <button onclick="closeCart()" class="p-2 text-charcoal/40 hover:text-charcoal transition-colors">
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1 1L17 17M17 1L1 17"/></svg>
+    </button>
+  </div>
+
+  <!-- Items scroll area -->
+  <div id="cart-items-wrap" class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+    <!-- Cart empty state -->
+    <div id="cart-empty" class="flex flex-col items-center justify-center h-64 text-center">
+      <svg width="52" height="52" viewBox="0 0 52 52" fill="none" class="text-charcoal/20 mb-3">
+        <path d="M17 7L9 17v32a3 3 0 003 3h28a3 3 0 003-3V17L35 7z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+        <path d="M9 17h34M32 26a6 6 0 01-12 0" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+      </svg>
+      <p class="text-sm text-charcoal/40 mb-4">Keranjangmu masih kosong</p>
+      <button onclick="closeCart()" class="text-[11px] tracking-widest uppercase border-b border-charcoal text-charcoal pb-0.5">Lanjut Belanja</button>
+    </div>
+    <!-- Dynamic items injected here -->
+  </div>
+
+  <!-- Footer totals & CTA -->
+  <div id="cart-footer" class="hidden px-6 py-5 border-t border-charcoal/10">
+    <div class="space-y-1.5 mb-4">
+      <div class="flex justify-between text-xs text-charcoal/60"><span>Subtotal</span><span id="cart-sub">Rp 0</span></div>
+      <div class="flex justify-between text-xs text-charcoal/60"><span>Ongkos kirim</span><span>Rp 25.000</span></div>
+      <div class="flex justify-between text-sm font-medium text-charcoal pt-2 border-t border-charcoal/10">
+        <span class="tracking-widest uppercase text-xs">Total</span>
+        <span id="cart-total" class="font-display text-xl tracking-wider">Rp 0</span>
+      </div>
+    </div>
+    <button onclick="goCheckout()" class="btn-primary w-full py-4 text-[11px] tracking-widest uppercase font-medium">
+      Lanjut Pembayaran →
+    </button>
+    <button onclick="closeCart()" class="w-full text-center text-[11px] tracking-widest uppercase text-charcoal/40 hover:text-charcoal mt-3 py-1 transition-colors">Lanjut Belanja</button>
+  </div>
+</aside>
+
+<!-- ======================================================
+     PAGE: AUTH (Login / Register)
+     ====================================================== -->
+<main id="page-auth" class="page active min-h-screen grid md:grid-cols-2">
+  <!-- Left panel — brand identity -->
+  <div class="hidden md:flex flex-col justify-between bg-charcoal px-14 py-16">
+    <p class="font-display text-4xl tracking-widest text-cream">VNTRD</p>
+    <div>
+      <p class="font-display text-[72px] leading-none text-cream/10 tracking-wider mb-6">WEAR YOUR STORY</p>
+      <p class="text-sm text-cream/50 leading-relaxed max-w-xs">
+        Fashion modern untuk generasi yang berani tampil autentik. Kualitas premium, harga terjangkau.
+      </p>
+    </div>
+    <div class="flex gap-6">
+      <div><p class="font-display text-3xl text-gold">50K+</p><p class="text-[10px] tracking-widest uppercase text-cream/30 mt-0.5">Customer</p></div>
+      <div><p class="font-display text-3xl text-gold">150+</p><p class="text-[10px] tracking-widest uppercase text-cream/30 mt-0.5">Produk</p></div>
+      <div><p class="font-display text-3xl text-gold">4.9★</p><p class="text-[10px] tracking-widest uppercase text-cream/30 mt-0.5">Rating</p></div>
+    </div>
+  </div>
+
+  <!-- Right panel — forms -->
+  <div class="flex flex-col justify-center px-8 md:px-14 py-16">
+    <!-- Mobile logo -->
+    <p class="font-display text-3xl tracking-widest text-charcoal mb-8 md:hidden">VNTRD</p>
+
+    <!-- Tabs -->
+    <div class="flex gap-0 border-b border-charcoal/10 mb-8">
+      <button id="tab-login" onclick="switchTab('login')"
+        class="auth-tab active text-[11px] tracking-widest uppercase font-medium pb-3 pr-6 text-charcoal transition-colors">
+        Masuk
+      </button>
+      <button id="tab-register" onclick="switchTab('register')"
+        class="auth-tab text-[11px] tracking-widest uppercase font-medium pb-3 px-6 text-charcoal/40 transition-colors">
+        Daftar
+      </button>
+    </div>
+
+    <!-- ── LOGIN FORM ── -->
+    <form id="form-login" class="space-y-4" onsubmit="submitLogin(event)">
+      <div>
+        <p class="text-[10px] tracking-widest uppercase text-muted mb-5">Selamat datang kembali 👋</p>
+      </div>
+      <div class="input-icon-wrap">
+        <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="1" y="3" width="13" height="9" rx="1.5"/><path d="M1 4l6.5 4.5L14 4"/></svg>
+        <input id="login-email" type="email" placeholder="Email" required
+          class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+      </div>
+      <div class="input-icon-wrap">
+        <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="2" y="7" width="11" height="7" rx="1"/><path d="M5 7V5a2.5 2.5 0 015 0v2"/></svg>
+        <input id="login-pass" type="password" placeholder="Password" required
+          class="w-full border border-charcoal/20 bg-transparent py-3 pr-10 text-sm text-charcoal placeholder-charcoal/30">
+        <button type="button" class="input-eye" onclick="togglePw('login-pass',this)">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 7.5C2.5 4.5 5 3 7.5 3S12.5 4.5 14 7.5C12.5 10.5 10 12 7.5 12S2.5 10.5 1 7.5z"/><circle cx="7.5" cy="7.5" r="2"/></svg>
+        </button>
+      </div>
+      <div class="flex justify-end">
+        <button type="button" onclick="openForgot()" class="text-[11px] text-muted hover:text-charcoal tracking-wide transition-colors">Lupa password?</button>
+      </div>
+      <button type="submit" id="btn-login" class="btn-primary w-full py-4 text-[11px] tracking-widest uppercase font-medium flex items-center justify-center gap-2">
+        Masuk
+      </button>
+      <p id="login-error" class="text-[11px] text-red-500 text-center hidden"></p>
+      <p class="text-[11px] text-charcoal/40 text-center pt-2">
+        Belum punya akun?
+        <button type="button" onclick="switchTab('register')" class="text-charcoal underline underline-offset-2">Daftar sekarang</button>
+      </p>
+
+      <!-- Demo hint -->
+      <div class="border border-gold/30 bg-gold/5 p-3 mt-2">
+        <p class="text-[10px] tracking-widest uppercase text-gold mb-1">Demo Akun</p>
+        <p class="text-[11px] text-charcoal/60">Email: <span class="text-charcoal font-medium">demo@vntrd.id</span></p>
+        <p class="text-[11px] text-charcoal/60">Pass: <span class="text-charcoal font-medium">demo1234</span></p>
+      </div>
+    </form>
+
+    <!-- ── REGISTER FORM ── -->
+    <form id="form-register" class="space-y-4 hidden" onsubmit="submitRegister(event)">
+      <div>
+        <p class="text-[10px] tracking-widest uppercase text-muted mb-5">Buat akun baru kamu 🎉</p>
+      </div>
+      <div class="input-icon-wrap">
+        <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="7.5" cy="5" r="3"/><path d="M1 14c0-3.5 3-5.5 6.5-5.5S14 10.5 14 14"/></svg>
+        <input id="reg-name" type="text" placeholder="Nama Lengkap" required
+          class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+      </div>
+      <div class="input-icon-wrap">
+        <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="1" y="3" width="13" height="9" rx="1.5"/><path d="M1 4l6.5 4.5L14 4"/></svg>
+        <input id="reg-email" type="email" placeholder="Email" required
+          class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+      </div>
+      <div class="input-icon-wrap">
+        <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="2" y="7" width="11" height="7" rx="1"/><path d="M5 7V5a2.5 2.5 0 015 0v2"/></svg>
+        <input id="reg-pass" type="password" placeholder="Password (min. 8 karakter)" required minlength="8"
+          class="w-full border border-charcoal/20 bg-transparent py-3 pr-10 text-sm text-charcoal placeholder-charcoal/30">
+        <button type="button" class="input-eye" onclick="togglePw('reg-pass',this)">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M1 7.5C2.5 4.5 5 3 7.5 3S12.5 4.5 14 7.5C12.5 10.5 10 12 7.5 12S2.5 10.5 1 7.5z"/><circle cx="7.5" cy="7.5" r="2"/></svg>
+        </button>
+      </div>
+      <div class="input-icon-wrap">
+        <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="2" y="7" width="11" height="7" rx="1"/><path d="M5 7V5a2.5 2.5 0 015 0v2"/></svg>
+        <input id="reg-pass2" type="password" placeholder="Konfirmasi Password" required
+          class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+      </div>
+      <button type="submit" id="btn-register" class="btn-primary w-full py-4 text-[11px] tracking-widest uppercase font-medium flex items-center justify-center gap-2">
+        Buat Akun
+      </button>
+      <p id="reg-error" class="text-[11px] text-red-500 text-center hidden"></p>
+      <p class="text-[11px] text-charcoal/40 text-center pt-1">
+        Sudah punya akun?
+        <button type="button" onclick="switchTab('login')" class="text-charcoal underline underline-offset-2">Masuk</button>
+      </p>
+    </form>
+  </div>
+</main>
+
+<!-- ======================================================
+     PAGE: HOME (Hero + Catalog)
+     ====================================================== -->
+<main id="page-home" class="page pt-16">
+
+  <!-- ── HERO ── -->
+  <section class="max-w-7xl mx-auto px-5 lg:px-8">
+    <div class="grid md:grid-cols-2 min-h-[88vh] items-center gap-0">
+      <!-- Text -->
+      <div class="py-20 md:py-0 pr-0 md:pr-12 z-10">
+        <span class="text-[10px] tracking-widest uppercase text-muted">New Collection — SS 2025</span>
+        <h1 class="font-display leading-none text-charcoal mt-4 mb-5" style="font-size:clamp(64px,9vw,128px)">
+          WEAR<br>YOUR<br><span class="text-gold">STORY</span>
+        </h1>
+        <p class="text-sm text-charcoal/55 max-w-sm leading-relaxed mb-8">
+          Koleksi eksklusif untuk mereka yang berani tampil beda. Kualitas premium, pilihan lengkap untuk semua usia.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <button onclick="scrollCatalog()" class="btn-primary px-8 py-4 text-[11px] tracking-widest uppercase font-medium">Shop Now</button>
+          <button onclick="filterCat('new')" class="px-8 py-4 text-[11px] tracking-widest uppercase font-medium border border-charcoal/25 text-charcoal hover:border-charcoal transition-colors">New Arrivals</button>
+        </div>
+      </div>
+      <!-- Visual -->
+      <div class="relative h-[56vw] md:h-full min-h-[380px] -mx-5 md:mx-0">
+        <div class="absolute inset-0 bg-cream-dk flex items-center justify-center overflow-hidden">
+          <svg viewBox="0 0 480 580" class="w-full h-full" preserveAspectRatio="xMidYMid slice">
+            <rect width="480" height="580" fill="#E0DDD5"/>
+            <ellipse cx="240" cy="115" rx="58" ry="66" fill="#1A1A1A" opacity=".07"/>
+            <rect x="174" y="165" width="132" height="195" rx="3" fill="#1A1A1A" opacity=".06"/>
+            <rect x="165" y="350" width="52" height="175" rx="3" fill="#1A1A1A" opacity=".06"/>
+            <rect x="263" y="350" width="52" height="175" rx="3" fill="#1A1A1A" opacity=".06"/>
+            <line x1="40" y1="40" x2="130" y2="40" stroke="#C9A96E" stroke-width=".8" opacity=".6"/>
+            <line x1="350" y1="540" x2="440" y2="540" stroke="#C9A96E" stroke-width=".8" opacity=".6"/>
+            <rect x="32" y="190" width="56" height="56" fill="none" stroke="#C9A96E" stroke-width=".8" opacity=".35"/>
+            <text x="45" y="548" font-family="'Bebas Neue'" font-size="76" fill="#1A1A1A" opacity=".04" letter-spacing="3">FASHION</text>
+          </svg>
+          <div class="absolute bottom-5 left-5 bg-charcoal px-4 py-2.5">
+            <p class="text-[9px] tracking-widest uppercase text-gold mb-0.5">Featured</p>
+            <p class="text-sm text-cream font-medium">Summer Essential 2025</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── MARQUEE ── -->
+  <div class="bg-charcoal py-3 overflow-hidden select-none">
+    <div class="marquee-track flex gap-14 whitespace-nowrap w-max">
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">Free Ongkir Min. Rp 300.000</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">New Arrivals Every Friday</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">Easy Return 30 Hari</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">COD Tersedia</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">Member Discount 10%</span><span class="text-gold text-xs">✦</span>
+      <!-- duplicate for seamless loop -->
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">Free Ongkir Min. Rp 300.000</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">New Arrivals Every Friday</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">Easy Return 30 Hari</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">COD Tersedia</span><span class="text-gold text-xs">✦</span>
+      <span class="text-[10px] tracking-widest uppercase text-cream/35">Member Discount 10%</span><span class="text-gold text-xs">✦</span>
+    </div>
+  </div>
+
+  <!-- ── CATALOG ── -->
+  <section id="catalog" class="max-w-7xl mx-auto px-5 lg:px-8 pt-16 pb-6">
+    <!-- Header row -->
+    <div class="flex items-end justify-between mb-8 flex-wrap gap-4">
+      <div>
+        <p class="text-[10px] tracking-widest uppercase text-muted mb-2">Koleksi Kami</p>
+        <h2 class="font-display text-5xl text-charcoal tracking-wider">PRODUK</h2>
+      </div>
+      <!-- Desktop filter pills -->
+      <div class="hidden md:flex gap-2 flex-wrap">
+        <button onclick="filterCat('all')"    data-filter="all"    class="filter-btn is-active text-[10px] tracking-widest uppercase px-4 py-2 border border-charcoal/20 text-charcoal/60 hover:border-charcoal hover:text-charcoal transition-all">All</button>
+        <button onclick="filterCat('men')"    data-filter="men"    class="filter-btn text-[10px] tracking-widest uppercase px-4 py-2 border border-charcoal/20 text-charcoal/60 hover:border-charcoal hover:text-charcoal transition-all">Men</button>
+        <button onclick="filterCat('women')"  data-filter="women"  class="filter-btn text-[10px] tracking-widest uppercase px-4 py-2 border border-charcoal/20 text-charcoal/60 hover:border-charcoal hover:text-charcoal transition-all">Women</button>
+        <button onclick="filterCat('kids')"   data-filter="kids"   class="filter-btn text-[10px] tracking-widest uppercase px-4 py-2 border border-charcoal/20 text-charcoal/60 hover:border-charcoal hover:text-charcoal transition-all">Kids</button>
+        <button onclick="filterCat('new')"    data-filter="new"    class="filter-btn text-[10px] tracking-widest uppercase px-4 py-2 border border-charcoal/20 text-charcoal/60 hover:border-charcoal hover:text-charcoal transition-all">New</button>
+      </div>
+    </div>
+
+    <!-- Product grid -->
+    <div id="product-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-5"></div>
+
+    <!-- No results -->
+    <div id="no-result" class="hidden text-center py-20 text-charcoal/40 text-sm">Produk tidak ditemukan.</div>
+  </section>
+
+  <!-- Load more -->
+  <div class="text-center py-10">
+    <button id="load-more" onclick="loadMore()" class="text-[11px] tracking-widest uppercase border-b border-charcoal text-charcoal pb-0.5 hover:border-gold hover:text-gold transition-colors">Tampilkan Lebih Banyak</button>
+  </div>
+
+  <!-- ── BRAND STRIP ── -->
+  <section class="bg-charcoal py-20">
+    <div class="max-w-7xl mx-auto px-5 lg:px-8 grid md:grid-cols-2 gap-12 items-center">
+      <div>
+        <p class="text-[10px] tracking-widest uppercase text-gold mb-3">Tentang VNTRD</p>
+        <h2 class="font-display text-5xl tracking-wider text-cream mb-5">FASHION FOR ALL</h2>
+        <p class="text-sm text-cream/50 leading-relaxed mb-8 max-w-sm">
+          VNTRD lahir dari semangat menghadirkan fashion berkualitas tinggi yang accessible untuk semua kalangan. Setiap detail dirancang dengan penuh perhatian.
+        </p>
+        <div class="grid grid-cols-3 gap-6">
+          <div><p class="font-display text-3xl text-gold">150+</p><p class="text-[9px] tracking-widest uppercase text-cream/30 mt-1">Produk</p></div>
+          <div><p class="font-display text-3xl text-gold">50K+</p><p class="text-[9px] tracking-widest uppercase text-cream/30 mt-1">Customer</p></div>
+          <div><p class="font-display text-3xl text-gold">4.9★</p><p class="text-[9px] tracking-widest uppercase text-cream/30 mt-1">Rating</p></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="h-44 bg-white/5 flex items-center justify-center"><span class="font-display text-5xl text-white/8">MEN</span></div>
+        <div class="h-44 bg-gold/15 flex items-center justify-center mt-8"><span class="font-display text-5xl text-gold/25">WMN</span></div>
+        <div class="h-44 bg-white/5 flex items-center justify-center -mt-4"><span class="font-display text-5xl text-white/8">NEW</span></div>
+        <div class="h-44 bg-white/5 flex items-center justify-center"><span class="font-display text-5xl text-white/8">KDS</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── FOOTER ── -->
+  <footer class="bg-cream border-t border-charcoal/8 py-12">
+    <div class="max-w-7xl mx-auto px-5 lg:px-8 grid sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+      <div class="md:col-span-2">
+        <p class="font-display text-3xl tracking-widest text-charcoal mb-3">VNTRD</p>
+        <p class="text-sm text-charcoal/45 leading-relaxed max-w-xs">Fashion modern untuk generasi yang berani. Kualitas premium, harga terjangkau.</p>
+      </div>
+      <div>
+        <p class="text-[9px] tracking-widest uppercase text-charcoal/35 mb-3">Explore</p>
+        <div class="flex flex-col gap-2">
+          <button class="text-sm text-charcoal/55 hover:text-charcoal text-left transition-colors">Lookbook</button>
+          <button class="text-sm text-charcoal/55 hover:text-charcoal text-left transition-colors">Size Guide</button>
+          <button class="text-sm text-charcoal/55 hover:text-charcoal text-left transition-colors">New Arrivals</button>
+        </div>
+      </div>
+      <div>
+        <p class="text-[9px] tracking-widest uppercase text-charcoal/35 mb-3">Support</p>
+        <div class="flex flex-col gap-2">
+          <button class="text-sm text-charcoal/55 hover:text-charcoal text-left transition-colors">FAQ</button>
+          <button class="text-sm text-charcoal/55 hover:text-charcoal text-left transition-colors">Return Policy</button>
+          <button class="text-sm text-charcoal/55 hover:text-charcoal text-left transition-colors">Track Order</button>
+        </div>
+      </div>
+    </div>
+    <div class="max-w-7xl mx-auto px-5 lg:px-8 pt-6 border-t border-charcoal/8 flex flex-wrap justify-between items-center gap-3">
+      <p class="text-[10px] tracking-widest uppercase text-charcoal/25">© 2025 VNTRD. All rights reserved.</p>
+      <div class="flex gap-4">
+        <span class="text-[10px] tracking-widest uppercase text-charcoal/25">Instagram</span>
+        <span class="text-[10px] tracking-widest uppercase text-charcoal/25">TikTok</span>
+        <span class="text-[10px] tracking-widest uppercase text-charcoal/25">Tokopedia</span>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<!-- ======================================================
+     PAGE: CHECKOUT
+     ====================================================== -->
+<main id="page-checkout" class="page pt-16 min-h-screen">
+  <div class="max-w-5xl mx-auto px-5 lg:px-8 py-10">
+
+    <!-- Breadcrumb + steps -->
+    <div class="flex items-center gap-2 text-[10px] tracking-widest uppercase text-charcoal/35 mb-10">
+      <button onclick="openCart()" class="hover:text-charcoal transition-colors">Keranjang</button>
+      <span>→</span><span class="text-charcoal">Checkout</span>
+    </div>
+
+    <div class="grid md:grid-cols-[1fr_380px] gap-10 lg:gap-14">
+
+      <!-- ── LEFT: Form ── -->
+      <div>
+        <h1 class="font-display text-4xl tracking-wider text-charcoal mb-8">CHECKOUT</h1>
+
+        <!-- Contact -->
+        <fieldset class="mb-7">
+          <legend class="text-[10px] tracking-widest uppercase text-muted mb-4 block">Info Kontak</legend>
+          <div class="space-y-3">
+            <div class="input-icon-wrap">
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="7.5" cy="5" r="3"/><path d="M1 14c0-3.5 3-5.5 6.5-5.5S14 10.5 14 14"/></svg>
+              <input id="co-name" type="text" placeholder="Nama Lengkap" required
+                class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+            </div>
+            <div class="input-icon-wrap">
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="1" y="3" width="13" height="9" rx="1.5"/><path d="M1 4l6.5 4.5L14 4"/></svg>
+              <input id="co-email" type="email" placeholder="Email" required
+                class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+            </div>
+            <div class="input-icon-wrap">
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2 2.5A.5.5 0 012.5 2h2a.5.5 0 01.49.4l.65 3.25a.5.5 0 01-.14.47l-1.4 1.4a9 9 0 004.43 4.43l1.4-1.4a.5.5 0 01.47-.14l3.25.65a.5.5 0 01.4.49v2a.5.5 0 01-.5.5C5.9 14 1 9.1 1 3a.5.5 0 01.5-.5z"/></svg>
+              <input id="co-phone" type="tel" placeholder="No. WhatsApp (contoh: 08123456789)" required
+                class="w-full border border-charcoal/20 bg-transparent py-3 pr-4 text-sm text-charcoal placeholder-charcoal/30">
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Shipping address -->
+        <fieldset class="mb-7">
+          <legend class="text-[10px] tracking-widest uppercase text-muted mb-4 block">Alamat Pengiriman</legend>
+          <div class="space-y-3">
+            <input id="co-address" type="text" placeholder="Jalan, No. Rumah, RT/RW, Kelurahan" required
+              class="w-full border border-charcoal/20 bg-transparent px-4 py-3 text-sm text-charcoal placeholder-charcoal/30">
+            <div class="grid grid-cols-2 gap-3">
+              <input id="co-city" type="text" placeholder="Kota / Kabupaten" required
+                class="w-full border border-charcoal/20 bg-transparent px-4 py-3 text-sm text-charcoal placeholder-charcoal/30">
+              <input id="co-postal" type="text" placeholder="Kode Pos"
+                class="w-full border border-charcoal/20 bg-transparent px-4 py-3 text-sm text-charcoal placeholder-charcoal/30">
+            </div>
+            <div class="relative">
+              <select id="co-province" class="w-full border border-charcoal/20 bg-cream px-4 py-3 text-sm text-charcoal/60 pr-8">
+                <option value="">Pilih Provinsi</option>
+                <option>DKI Jakarta</option><option>Jawa Barat</option><option>Jawa Tengah</option>
+                <option>Jawa Timur</option><option>Banten</option><option>DI Yogyakarta</option>
+                <option>Sumatera Utara</option><option>Sumatera Selatan</option><option>Sumatera Barat</option>
+                <option>Kalimantan Timur</option><option>Kalimantan Selatan</option>
+                <option>Sulawesi Selatan</option><option>Bali</option><option>Nusa Tenggara Barat</option>
+              </select>
+              <svg class="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-charcoal/40" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5l5 5 5-5"/></svg>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Shipping method -->
+        <fieldset class="mb-7">
+          <legend class="text-[10px] tracking-widest uppercase text-muted mb-4 block">Metode Pengiriman</legend>
+          <div class="space-y-2" id="shipping-methods">
+            <label class="ship-option flex items-center justify-between p-4 border border-charcoal/20 cursor-pointer hover:border-charcoal/50 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-4 h-4 rounded-full border-2 border-gold flex items-center justify-center">
+                  <div class="ship-dot w-2 h-2 rounded-full bg-gold opacity-100"></div>
+                </div>
+                <div><p class="text-sm text-charcoal font-medium">JNE Regular</p><p class="text-[11px] text-muted">2–3 hari kerja</p></div>
+              </div>
+              <span class="text-sm text-charcoal">Rp 25.000</span>
+              <input type="radio" name="shipping" value="25000" class="sr-only" checked data-label="JNE Regular" onchange="pickShipping(this)">
+            </label>
+            <label class="ship-option flex items-center justify-between p-4 border border-charcoal/20 cursor-pointer hover:border-charcoal/50 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-4 h-4 rounded-full border-2 border-charcoal/20 flex items-center justify-center">
+                  <div class="ship-dot w-2 h-2 rounded-full bg-gold opacity-0"></div>
+                </div>
+                <div><p class="text-sm text-charcoal font-medium">JNE YES</p><p class="text-[11px] text-muted">Besok sampai</p></div>
+              </div>
+              <span class="text-sm text-charcoal">Rp 45.000</span>
+              <input type="radio" name="shipping" value="45000" class="sr-only" data-label="JNE YES" onchange="pickShipping(this)">
+            </label>
+            <label class="ship-option flex items-center justify-between p-4 border border-charcoal/20 cursor-pointer hover:border-charcoal/50 transition-colors">
+              <div class="flex items-center gap-3">
+                <div class="w-4 h-4 rounded-full border-2 border-charcoal/20 flex items-center justify-center">
+                  <div class="ship-dot w-2 h-2 rounded-full bg-gold opacity-0"></div>
+                </div>
+                <div><p class="text-sm text-charcoal font-medium">SiCepat BEST</p><p class="text-[11px] text-muted">1–2 hari kerja</p></div>
+              </div>
+              <span class="text-sm text-charcoal">Rp 20.000</span>
+              <input type="radio" name="shipping" value="20000" class="sr-only" data-label="SiCepat BEST" onchange="pickShipping(this)">
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Payment method -->
+        <fieldset class="mb-7">
+          <legend class="text-[10px] tracking-widest uppercase text-muted mb-4 block">Metode Pembayaran</legend>
+          <div class="grid grid-cols-2 gap-2 mb-4">
+            <div class="pay-opt">
+              <input type="radio" name="payment" id="pay-tf" value="Transfer Bank" class="sr-only" checked>
+              <label for="pay-tf" class="flex flex-col items-center gap-2 p-4 border border-charcoal/20 hover:border-charcoal transition-colors text-center text-xs tracking-wide">
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="2" y="5" width="18" height="13" rx="1.5"/><path d="M2 9h18"/></svg>
+                Transfer Bank
+              </label>
+            </div>
+            <div class="pay-opt">
+              <input type="radio" name="payment" id="pay-cod" value="COD (Bayar di Tempat)" class="sr-only">
+              <label for="pay-cod" class="flex flex-col items-center gap-2 p-4 border border-charcoal/20 hover:border-charcoal transition-colors text-center text-xs tracking-wide">
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M11 2v18M16 6H9a3 3 0 000 6h4a3 3 0 010 6H5"/></svg>
+                COD
+              </label>
+            </div>
+            <div class="pay-opt">
+              <input type="radio" name="payment" id="pay-qris" value="QRIS" class="sr-only">
+              <label for="pay-qris" class="flex flex-col items-center gap-2 p-4 border border-charcoal/20 hover:border-charcoal transition-colors text-center text-xs tracking-wide">
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="2" y="2" width="7" height="7"/><rect x="13" y="2" width="7" height="7"/><rect x="2" y="13" width="7" height="7"/><path d="M13 13h3v3M16 20h4M20 16v4"/></svg>
+                QRIS
+              </label>
+            </div>
+            <div class="pay-opt">
+              <input type="radio" name="payment" id="pay-wallet" value="E-Wallet (GoPay / OVO / Dana)" class="sr-only">
+              <label for="pay-wallet" class="flex flex-col items-center gap-2 p-4 border border-charcoal/20 hover:border-charcoal transition-colors text-center text-xs tracking-wide">
+                <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M19 11V7a2 2 0 00-2-2H3a2 2 0 00-2 2v10a2 2 0 002 2h14a2 2 0 002-2v-4"/><path d="M15 11h7M17 9l2 2-2 2"/></svg>
+                E-Wallet
+              </label>
+            </div>
+          </div>
+
+          <!-- Transfer info panel -->
+          <div id="tf-info" class="bg-cream-md p-4">
+            <p class="text-[9px] tracking-widest uppercase text-muted mb-2">Detail Rekening</p>
+            <div class="space-y-1 text-sm">
+              <div class="flex justify-between"><span class="text-charcoal/55">Bank BCA</span><span class="text-charcoal font-medium select-all">1234 5678 90</span></div>
+              <div class="flex justify-between"><span class="text-charcoal/55">Bank Mandiri</span><span class="text-charcoal font-medium select-all">1100 0987 6543 21</span></div>
+              <div class="flex justify-between"><span class="text-charcoal/55">a.n.</span><span class="text-charcoal">PT VNTRD Fashion</span></div>
+            </div>
+          </div>
+        </fieldset>
+
+        <!-- Notes -->
+        <fieldset class="mb-8">
+          <legend class="text-[10px] tracking-widest uppercase text-muted mb-3 block">Catatan Pesanan (Opsional)</legend>
+          <textarea id="co-notes" rows="3" placeholder="Warna, ukuran, atau permintaan khusus..."
+            class="w-full border border-charcoal/20 bg-transparent px-4 py-3 text-sm text-charcoal placeholder-charcoal/30 resize-none"></textarea>
+        </fieldset>
+
+        <!-- Promo code (mobile only) -->
+        <div class="md:hidden mb-7">
+          <p class="text-[10px] tracking-widest uppercase text-muted mb-3">Kode Promo</p>
+          <div class="flex gap-2">
+            <input id="promo-m" type="text" placeholder="Masukkan kode..."
+              class="flex-1 border border-charcoal/20 bg-transparent px-4 py-3 text-sm text-charcoal placeholder-charcoal/30 uppercase">
+            <button onclick="applyPromo('promo-m')" class="px-5 text-[10px] tracking-widest uppercase border border-charcoal text-charcoal hover:bg-charcoal hover:text-cream transition-all">Apply</button>
+          </div>
+          <p id="promo-m-msg" class="text-[11px] mt-1.5 hidden"></p>
+        </div>
+
+        <!-- Submit button -->
+        <button id="place-order-btn" onclick="placeOrder()" class="btn-primary w-full py-4.5 text-[11px] tracking-widest uppercase font-medium flex items-center justify-center gap-2 py-4">
+          <span id="btn-order-text">Buat Pesanan →</span>
+          <span id="btn-order-spinner" class="spinner hidden"></span>
+        </button>
+        <p class="text-[10px] text-charcoal/35 text-center mt-3 tracking-wide">
+          Detail pesanan akan dikirim via Email &amp; WhatsApp otomatis.
+        </p>
+      </div>
+
+      <!-- ── RIGHT: Order Summary ── -->
+      <div>
+        <div class="sticky top-24">
+          <p class="text-[10px] tracking-widest uppercase text-muted mb-5">Ringkasan Pesanan</p>
+
+          <!-- Items -->
+          <div id="co-items-list" class="space-y-3.5 max-h-64 overflow-y-auto mb-5 pr-1"></div>
+
+          <!-- Promo -->
+          <div class="flex gap-2 mb-2">
+            <input id="promo-d" type="text" placeholder="Kode Promo" class="flex-1 border border-charcoal/20 bg-transparent px-3 py-2.5 text-sm text-charcoal placeholder-charcoal/30 uppercase">
+            <button onclick="applyPromo('promo-d')" class="px-4 text-[10px] tracking-widest uppercase border border-charcoal text-charcoal hover:bg-charcoal hover:text-cream transition-all">Apply</button>
+          </div>
+          <p id="promo-d-msg" class="text-[11px] mb-4 hidden"></p>
+
+          <!-- Totals -->
+          <div class="border-t border-charcoal/10 pt-4 space-y-2 mt-2">
+            <div class="flex justify-between text-sm"><span class="text-charcoal/55">Subtotal</span><span id="co-sub" class="text-charcoal">Rp 0</span></div>
+            <div class="flex justify-between text-sm"><span class="text-charcoal/55">Ongkir</span><span id="co-ship" class="text-charcoal">Rp 25.000</span></div>
+            <div id="co-disc-row" class="hidden flex justify-between text-sm"><span class="text-emerald-700">Diskon Promo</span><span id="co-disc" class="text-emerald-700">−Rp 0</span></div>
+            <div class="flex justify-between pt-3 border-t border-charcoal/10">
+              <span class="text-[10px] tracking-widest uppercase font-medium text-charcoal">Grand Total</span>
+              <span id="co-grand" class="font-display text-2xl tracking-wider text-charcoal">Rp 0</span>
+            </div>
+          </div>
+
+          <!-- Trust badges -->
+          <div class="grid grid-cols-3 gap-2 mt-6 text-center">
+            <div class="bg-cream-md p-3">
+              <svg class="mx-auto mb-1.5 text-charcoal/30" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M9 1L2 4.5v5c0 4.7 3.07 9.1 7 10.5 3.93-1.4 7-5.8 7-10.5v-5L9 1z"/></svg>
+              <p class="text-[9px] tracking-widest uppercase text-charcoal/35">SSL Aman</p>
+            </div>
+            <div class="bg-cream-md p-3">
+              <svg class="mx-auto mb-1.5 text-charcoal/30" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M9 1v16M14 4H6a3 3 0 000 6h4a3 3 0 010 6H3"/></svg>
+              <p class="text-[9px] tracking-widest uppercase text-charcoal/35">Garansi Uang</p>
+            </div>
+            <div class="bg-cream-md p-3">
+              <svg class="mx-auto mb-1.5 text-charcoal/30" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="9" cy="9" r="7.5"/><path d="M9 5.5v4l2.5 2.5"/></svg>
+              <p class="text-[9px] tracking-widest uppercase text-charcoal/35">Respon Cepat</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ======================================================
+     PAGE: ORDER SUCCESS
+     ====================================================== -->
+<main id="page-success" class="page pt-16 min-h-screen flex items-center">
+  <div class="max-w-lg mx-auto px-5 py-20 text-center">
+    <div class="w-20 h-20 border-2 border-gold rounded-full flex items-center justify-center mx-auto mb-8">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <path class="check-path" d="M6 18L14 26L30 9" stroke="#C9A96E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <p class="text-[10px] tracking-widest uppercase text-muted mb-2">Pesanan Berhasil Dibuat</p>
+    <h1 class="font-display text-5xl tracking-wider text-charcoal mb-3">TERIMA KASIH!</h1>
+    <p id="suc-name" class="text-sm text-charcoal/60 mb-1"></p>
+    <p id="suc-order-id" class="text-[11px] text-muted tracking-widest mb-8">#ORDER-000000</p>
+
+    <!-- Steps -->
+    <div class="bg-cream-md p-5 text-left mb-8">
+      <p class="text-[9px] tracking-widest uppercase text-muted mb-3">Langkah Selanjutnya</p>
+      <div class="space-y-2.5">
+        <div class="flex gap-3 text-sm text-charcoal/65"><span class="font-display text-gold shrink-0">1.</span><span>Cek email kamu — konfirmasi pesanan sudah dikirim otomatis.</span></div>
+        <div class="flex gap-3 text-sm text-charcoal/65"><span class="font-display text-gold shrink-0">2.</span><span>Lakukan pembayaran sesuai metode yang dipilih.</span></div>
+        <div class="flex gap-3 text-sm text-charcoal/65"><span class="font-display text-gold shrink-0">3.</span><span>Kirim bukti bayar ke CS kami via WhatsApp.</span></div>
+        <div class="flex gap-3 text-sm text-charcoal/65"><span class="font-display text-gold shrink-0">4.</span><span>Pesanan akan segera dikemas &amp; dikirim! 🚀</span></div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-3 justify-center">
+      <button onclick="showPage('home')" class="btn-primary px-8 py-3.5 text-[11px] tracking-widest uppercase font-medium">Belanja Lagi</button>
+      <a id="wa-confirm-link" href="#" target="_blank"
+        class="px-8 py-3.5 text-[11px] tracking-widest uppercase font-medium border border-charcoal/20 text-charcoal hover:bg-charcoal hover:text-cream transition-all">
+        Chat CS WA
+      </a>
+    </div>
+  </div>
+</main>
+
+<!-- ======================================================
+     WHATSAPP FLOATING BUTTON
+     ====================================================== -->
+<a id="wa-float" href="#" target="_blank"
+  class="fixed bottom-6 right-6 z-50 w-14 h-14 bg-[#25D366] rounded-full flex items-center justify-center shadow-xl hover:scale-110 transition-transform"
+  aria-label="Chat WhatsApp">
+  <svg width="28" height="28" viewBox="0 0 28 28" fill="white">
+    <path d="M14 2C7.373 2 2 7.373 2 14c0 2.14.564 4.148 1.547 5.886L2 26l6.343-1.52A11.945 11.945 0 0014 26c6.627 0 12-5.373 12-12S20.627 2 14 2zm5.264 16.424c-.29-.144-1.706-.842-1.97-.938-.263-.096-.455-.144-.646.145-.19.29-.738.938-.905 1.13-.168.192-.334.216-.624.072-.29-.144-1.222-.45-2.328-1.438-.86-.768-1.44-1.716-1.608-2.006-.168-.29-.018-.446.126-.59.13-.13.29-.337.434-.505.144-.168.192-.29.288-.481.096-.192.048-.36-.024-.505-.072-.144-.646-1.56-.886-2.135-.233-.563-.47-.487-.646-.496l-.55-.01c-.192 0-.505.072-.769.36-.264.29-1.008.986-1.008 2.402 0 1.416 1.032 2.784 1.176 2.976.144.192 2.03 3.1 4.92 4.346.688.298 1.224.475 1.641.608.69.22 1.318.19 1.813.115.554-.082 1.706-.698 1.946-1.37.24-.674.24-1.25.168-1.37-.072-.12-.264-.192-.554-.337z"/>
+  </svg>
+</a>
+
+<!-- ======================================================
+     JAVASCRIPT
+     ====================================================== -->
+<script>
+/* ============================================================
+   INIT EmailJS
+   ============================================================ */
+(function() {
+  try { emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY }); } catch(e) {}
+})();
+
+/* ============================================================
+   PRODUCT DATA
+   ============================================================ */
+const PRODUCTS = [
+  { id:1,  name:'Oversized Tee Essential',  price:189000, cat:'men',   tag:'new',        img:'M' },
+  { id:2,  name:'Wide Leg Trousers',         price:349000, cat:'men',   tag:'',           img:'M' },
+  { id:3,  name:'Minimal Hoodie Fleece',     price:429000, cat:'men',   tag:'bestseller', img:'M' },
+  { id:4,  name:'Cargo Pants Street',        price:299000, cat:'men',   tag:'',           img:'M' },
+  { id:5,  name:'Linen Blend Shirt',         price:259000, cat:'men',   tag:'new',        img:'M' },
+  { id:6,  name:'Drop Shoulder Jacket',      price:589000, cat:'men',   tag:'',           img:'M' },
+  { id:7,  name:'Flow Midi Dress',           price:319000, cat:'women', tag:'new',        img:'W' },
+  { id:8,  name:'Crop Blazer Femme',         price:479000, cat:'women', tag:'bestseller', img:'W' },
+  { id:9,  name:'High-Rise Wide Jean',       price:389000, cat:'women', tag:'',           img:'W' },
+  { id:10, name:'Silk Touch Blouse',         price:229000, cat:'women', tag:'new',        img:'W' },
+  { id:11, name:'Mini Pleated Skirt',        price:199000, cat:'women', tag:'',           img:'W' },
+  { id:12, name:'Knit Cardigan Soft',        price:359000, cat:'women', tag:'bestseller', img:'W' },
+  { id:13, name:'Kids Graphic Tee',          price:129000, cat:'kids',  tag:'new',        img:'K' },
+  { id:14, name:'Mini Jogger Set',           price:219000, cat:'kids',  tag:'',           img:'K' },
+  { id:15, name:'Kids Hoodie Cute',          price:249000, cat:'kids',  tag:'bestseller', img:'K' },
+  { id:16, name:'Play Shorts Pack',          price:159000, cat:'kids',  tag:'',           img:'K' },
+  { id:17, name:'Varsity Jacket Classic',    price:649000, cat:'men',   tag:'new',        img:'M' },
+  { id:18, name:'Sleeveless Knit Top',       price:179000, cat:'women', tag:'new',        img:'W' },
+  { id:19, name:'Kids Denim Overall',        price:269000, cat:'kids',  tag:'new',        img:'K' },
+  { id:20, name:'Relaxed Chino Pants',       price:279000, cat:'men',   tag:'',           img:'M' },
+];
+
+/* ============================================================
+   APP STATE
+   ============================================================ */
+let cart         = JSON.parse(localStorage.getItem('vntrd_cart') || '[]');
+let currentUser  = JSON.parse(localStorage.getItem('vntrd_user') || 'null');
+let catFilter    = 'all';
+let searchQ      = '';
+let visibleN     = 8;
+let shippingCost = 25000;
+let shippingLabel= 'JNE Regular';
+let discount     = 0;
+let promoApplied = '';
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const fmt = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+
+function saveCart() { localStorage.setItem('vntrd_cart', JSON.stringify(cart)); }
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  const icon = document.getElementById('toast-icon');
+  icon.querySelector('path').setAttribute('stroke', type==='error' ? '#f87171' : '#C9A96E');
+  icon.querySelector('circle').setAttribute('stroke', type==='error' ? '#f87171' : '#C9A96E');
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ============================================================
+   PAGES
+   ============================================================ */
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  window.scrollTo({ top:0, behavior:'smooth' });
+  closeCart();
+  closeUserMenu();
+  // Show/hide navbar
+  document.getElementById('navbar').classList.toggle('hidden', name === 'auth');
+  // Show/hide WA float
+  document.getElementById('wa-float').style.display = name === 'auth' ? 'none' : '';
+}
+
+/* ============================================================
+   AUTH — localStorage-based simulation
+   ============================================================ */
+// Pre-seed demo account
+if (!localStorage.getItem('vntrd_users')) {
+  localStorage.setItem('vntrd_users', JSON.stringify([
+    { name: 'Demo User', email: 'demo@vntrd.id', password: 'demo1234' }
+  ]));
+}
+
+function switchTab(tab) {
+  document.getElementById('form-login').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('form-register').classList.toggle('hidden', tab !== 'register');
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+  document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+  document.getElementById('tab-login').classList.toggle('text-charcoal/40', tab !== 'login');
+  document.getElementById('tab-register').classList.toggle('text-charcoal/40', tab !== 'register');
+}
+
+function togglePw(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  const isText = inp.type === 'text';
+  inp.type = isText ? 'password' : 'text';
+  btn.style.opacity = isText ? '0.5' : '1';
+}
+
+function submitLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const err   = document.getElementById('login-error');
+  const btn   = document.getElementById('btn-login');
+
+  btn.innerHTML = '<span class="spinner"></span>';
+  err.classList.add('hidden');
+
+  setTimeout(() => {
+    const users = JSON.parse(localStorage.getItem('vntrd_users') || '[]');
+    const user  = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === pass);
+
+    if (user) {
+      currentUser = { name: user.name, email: user.email };
+      localStorage.setItem('vntrd_user', JSON.stringify(currentUser));
+      onLogin();
+    } else {
+      err.textContent = 'Email atau password salah. Coba lagi.';
+      err.classList.remove('hidden');
+      btn.innerHTML = 'Masuk';
+    }
+  }, 900);
+}
+
+function submitRegister(e) {
+  e.preventDefault();
+  const name  = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-pass').value;
+  const pass2 = document.getElementById('reg-pass2').value;
+  const err   = document.getElementById('reg-error');
+  const btn   = document.getElementById('btn-register');
+
+  err.classList.add('hidden');
+  if (pass !== pass2) { err.textContent='Password tidak sama.'; err.classList.remove('hidden'); return; }
+
+  const users = JSON.parse(localStorage.getItem('vntrd_users') || '[]');
+  if (users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
+    err.textContent='Email sudah terdaftar. Silakan login.';
+    err.classList.remove('hidden'); return;
+  }
+
+  btn.innerHTML = '<span class="spinner"></span>';
+  setTimeout(() => {
+    users.push({ name, email, password: pass });
+    localStorage.setItem('vntrd_users', JSON.stringify(users));
+    currentUser = { name, email };
+    localStorage.setItem('vntrd_user', JSON.stringify(currentUser));
+    onLogin();
+  }, 900);
+}
+
+function onLogin() {
+  updateUserUI();
+  showPage('home');
+  renderProducts();
+  updateCartUI();
+  showToast('Selamat datang, ' + currentUser.name.split(' ')[0] + '! 👋');
+  // Pre-fill checkout name & email
+  document.getElementById('co-name').value  = currentUser.name;
+  document.getElementById('co-email').value = currentUser.email;
+}
+
+function logoutUser() {
+  currentUser = null;
+  localStorage.removeItem('vntrd_user');
+  showPage('auth');
+  closeUserMenu();
+  showToast('Sampai jumpa! 👋');
+}
+
+function updateUserUI() {
+  if (!currentUser) return;
+  const initials = currentUser.name.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('user-initials').textContent = initials;
+  document.getElementById('menu-user-name').textContent = currentUser.name;
+  document.getElementById('menu-user-email').textContent = currentUser.email;
+}
+
+function toggleUserMenu() {
+  document.getElementById('user-menu').classList.toggle('hidden');
+}
+function closeUserMenu() {
+  document.getElementById('user-menu').classList.add('hidden');
+}
+
+/* ============================================================
+   FORGOT PASSWORD MODAL
+   ============================================================ */
+function openForgot() {
+  document.getElementById('modal-forgot').classList.add('open');
+  showOverlay(false);
+}
+function closeForgot() {
+  document.getElementById('modal-forgot').classList.remove('open');
+  hideOverlay();
+}
+function submitForgot() {
+  const email = document.getElementById('forgot-email').value.trim();
+  if (!email) { showToast('Masukkan email kamu', 'error'); return; }
+  closeForgot();
+  showToast('Link reset telah dikirim ke ' + email);
+}
+
+/* ============================================================
+   OVERLAY
+   ============================================================ */
+function showOverlay(closeCart=true) {
+  document.getElementById('overlay').classList.add('show');
+  if (!closeCart) document.body.style.overflow='hidden';
+}
+function hideOverlay() {
+  document.getElementById('overlay').classList.remove('show');
+  document.body.style.overflow='';
+}
+function handleOverlayClick() {
+  closeCart();
+  closeForgot();
+  closeUserMenu();
+}
+
+/* ============================================================
+   NAVBAR
+   ============================================================ */
+function toggleSearch() {
+  const bar = document.getElementById('search-bar');
+  bar.classList.toggle('open');
+  if (bar.classList.contains('open'))
+    setTimeout(() => document.getElementById('search-input').focus(), 350);
+}
+function onSearch(val) {
+  searchQ = val.toLowerCase();
+  visibleN = 8;
+  renderProducts();
+  if (val) scrollCatalog();
+}
+function toggleMobileNav() { document.getElementById('mobile-nav').classList.toggle('hidden'); }
+function closeMobileNav()   { document.getElementById('mobile-nav').classList.add('hidden'); }
+
+/* ============================================================
+   CATALOG
+   ============================================================ */
+function filterCat(cat) {
+  catFilter = cat;
+  visibleN  = 8;
+
+  // Sync nav tabs
+  document.querySelectorAll('.cat-tab').forEach(t => {
+    const a = t.dataset.cat === cat;
+    t.classList.toggle('active', a);
+    t.classList.toggle('text-charcoal/60', !a);
+  });
+
+  // Sync filter buttons
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    const a = b.dataset.filter === cat;
+    b.classList.toggle('is-active', a);
+  });
+
+  renderProducts();
+  scrollCatalog();
+}
+
+function scrollCatalog() {
+  document.getElementById('catalog')?.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function loadMore() {
+  visibleN += 4;
+  renderProducts();
+}
+
+function getFiltered() {
+  return PRODUCTS.filter(p => {
+    const matchCat = catFilter === 'all' ? true
+                   : catFilter === 'new' ? p.tag === 'new'
+                   : p.cat === catFilter;
+    const matchQ   = !searchQ || p.name.toLowerCase().includes(searchQ);
+    return matchCat && matchQ;
+  });
+}
+
+function renderProducts() {
+  const grid    = document.getElementById('product-grid');
+  const noRes   = document.getElementById('no-result');
+  const loadBtn = document.getElementById('load-more');
+  const list    = getFiltered();
+  const slice   = list.slice(0, visibleN);
+
+  if (list.length === 0) {
+    grid.innerHTML = '';
+    noRes.classList.remove('hidden');
+    loadBtn.classList.add('hidden');
+    return;
+  }
+  noRes.classList.add('hidden');
+  loadBtn.classList.toggle('hidden', visibleN >= list.length);
+
+  const bgMap = { M:'#DDDAD3', W:'#E8E2D8', K:'#E2E8D8' };
+
+  grid.innerHTML = slice.map(p => `
+    <div class="product-card group cursor-pointer" onclick="">
+      <div class="product-img-wrapper relative mb-3 aspect-[3/4]" style="background:${bgMap[p.img]||'#DDDAD3'}">
+        <div class="absolute inset-0 flex flex-col items-center justify-center select-none">
+          <span class="font-display text-[52px] leading-none text-charcoal/[.08]">${p.img==='M'?'MEN':p.img==='W'?'WMN':'KDS'}</span>
+          <span class="text-[9px] tracking-widest uppercase text-charcoal/25 mt-2">${p.cat}</span>
+        </div>
+        ${p.tag ? `<span class="badge absolute top-3 left-3 ${p.tag==='new'?'bg-charcoal text-cream':'bg-gold text-white'}">${p.tag==='new'?'NEW':'BEST'}</span>` : ''}
+        <button onclick="addToCart(${p.id})"
+          class="quick-add-bar absolute bottom-0 left-0 right-0 bg-charcoal text-cream py-3 text-[10px] tracking-widest uppercase font-medium text-center">
+          + Add to Cart
+        </button>
+      </div>
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-sm text-charcoal font-medium leading-snug mb-1 truncate">${p.name}</p>
+          <p class="text-sm text-charcoal">${fmt(p.price)}</p>
+        </div>
+        <button onclick="addToCart(${p.id})" class="mt-0.5 flex-shrink-0 p-1.5 border border-charcoal/20 text-charcoal/55 hover:border-charcoal hover:text-charcoal transition-colors">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6.5 1v11M1 6.5h11"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ============================================================
+   CART
+   ============================================================ */
+function addToCart(id) {
+  const p = PRODUCTS.find(x => x.id === id);
+  if (!p) return;
+  const existing = cart.find(i => i.id === id);
+  if (existing) existing.qty++;
+  else cart.push({ ...p, qty:1 });
+  saveCart();
+  updateCartUI();
+  showToast(p.name + ' ditambahkan ke keranjang');
+}
+
+function changeQty(id, delta) {
+  const item = cart.find(i => i.id === id);
+  if (!item) return;
+  item.qty += delta;
+  if (item.qty <= 0) { removeItem(id); return; }
+  saveCart();
+  updateCartUI();
+}
+
+function removeItem(id) {
+  cart = cart.filter(i => i.id !== id);
+  saveCart();
+  updateCartUI();
+}
+
+function updateCartUI() {
+  const count = cart.reduce((s,i) => s+i.qty, 0);
+  const sub   = cart.reduce((s,i) => s + i.price*i.qty, 0);
+  const total = sub + 25000;
+
+  // Badge
+  const badge = document.getElementById('cart-count');
+  badge.textContent = count;
+  badge.classList.toggle('hidden', count === 0);
+  badge.classList.toggle('flex', count > 0);
+
+  // Header
+  document.getElementById('cart-hd-count').textContent = count + ' item';
+
+  // Totals in sidebar
+  document.getElementById('cart-sub').textContent   = fmt(sub);
+  document.getElementById('cart-total').textContent = fmt(total);
+
+  // Empty vs footer
+  const empty  = document.getElementById('cart-empty');
+  const footer = document.getElementById('cart-footer');
+  const wrap   = document.getElementById('cart-items-wrap');
+
+  empty.classList.toggle('hidden', cart.length > 0);
+  footer.classList.toggle('hidden', cart.length === 0);
+
+  // Remove old item els
+  wrap.querySelectorAll('.cart-item-el').forEach(el => el.remove());
+
+  // Re-render items
+  cart.forEach(item => {
+    const el = document.createElement('div');
+    el.className = 'cart-item-el flex gap-3.5';
+    const bg = { M:'#DDDAD3', W:'#E8E2D8', K:'#E2E8D8' }[item.img] || '#DDDAD3';
+    el.innerHTML = `
+      <div class="w-[72px] h-[86px] flex-shrink-0 flex items-center justify-center" style="background:${bg}">
+        <span class="font-display text-2xl text-charcoal/[.09]">${item.img}</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="text-sm text-charcoal font-medium leading-snug mb-0.5 truncate">${item.name}</p>
+        <p class="text-[11px] text-muted capitalize mb-2.5">${item.cat}</p>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center border border-charcoal/20">
+            <button onclick="changeQty(${item.id},-1)" class="qty-btn w-8 h-7 flex items-center justify-center text-charcoal border-r border-charcoal/20 text-base leading-none">−</button>
+            <span class="w-8 text-center text-xs text-charcoal">${item.qty}</span>
+            <button onclick="changeQty(${item.id},1)"  class="qty-btn w-8 h-7 flex items-center justify-center text-charcoal border-l border-charcoal/20 text-base leading-none">+</button>
+          </div>
+          <span class="text-sm text-charcoal font-medium">${fmt(item.price * item.qty)}</span>
+        </div>
+      </div>
+      <button onclick="removeItem(${item.id})" class="text-charcoal/25 hover:text-charcoal transition-colors self-start mt-0.5">
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M1 1L12 12M12 1L1 12"/></svg>
+      </button>
+    `;
+    wrap.insertBefore(el, empty);
+  });
+
+  // Keep checkout in sync
+  updateCheckoutTotals();
+}
+
+function openCart() {
+  document.getElementById('cart-sidebar').classList.add('open');
+  document.getElementById('overlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+function closeCart() {
+  document.getElementById('cart-sidebar').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+/* ============================================================
+   CHECKOUT
+   ============================================================ */
+function goCheckout() {
+  if (cart.length === 0) { showToast('Keranjang masih kosong', 'error'); return; }
+  closeCart();
+  showPage('checkout');
+  renderCoItems();
+  updateCheckoutTotals();
+  // Pre-fill from auth
+  if (currentUser) {
+    document.getElementById('co-name').value  = currentUser.name;
+    document.getElementById('co-email').value = currentUser.email;
+  }
+}
+
+function renderCoItems() {
+  const list = document.getElementById('co-items-list');
+  const bg = { M:'#DDDAD3', W:'#E8E2D8', K:'#E2E8D8' };
+  list.innerHTML = cart.map(item => `
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-14 flex-shrink-0 flex items-center justify-center" style="background:${bg[item.img]||'#DDDAD3'}">
+        <span class="font-display text-lg text-charcoal/[.09]">${item.img}</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="text-xs text-charcoal font-medium leading-snug truncate">${item.name}</p>
+        <p class="text-[10px] text-muted">Qty: ${item.qty}</p>
+      </div>
+      <span class="text-sm text-charcoal flex-shrink-0">${fmt(item.price * item.qty)}</span>
+    </div>
+  `).join('');
+}
+
+function updateCheckoutTotals() {
+  const sub   = cart.reduce((s,i) => s + i.price*i.qty, 0);
+  const grand = Math.max(0, sub + shippingCost - discount);
+
+  const setSafe = (id, val) => { const el=document.getElementById(id); if(el) el.textContent=val; };
+  setSafe('co-sub',   fmt(sub));
+  setSafe('co-ship',  fmt(shippingCost));
+  setSafe('co-grand', fmt(grand));
+
+  const dr = document.getElementById('co-disc-row');
+  const dc = document.getElementById('co-disc');
+  if (dr) dr.classList.toggle('hidden', discount === 0);
+  if (dc) dc.textContent = '−' + fmt(discount);
+}
+
+function pickShipping(el) {
+  shippingCost  = parseInt(el.value);
+  shippingLabel = el.dataset.label;
+
+  // Reset all dots
+  document.querySelectorAll('.ship-option').forEach(opt => {
+    const dot    = opt.querySelector('.ship-dot');
+    const circle = opt.querySelector('.w-4');
+    dot.style.opacity = '0';
+    circle.classList.remove('border-gold');
+    circle.classList.add('border-charcoal/20');
+  });
+
+  // Activate selected
+  const label  = el.closest('.ship-option');
+  const dot    = label.querySelector('.ship-dot');
+  const circle = label.querySelector('.w-4');
+  dot.style.opacity = '1';
+  circle.classList.add('border-gold');
+  circle.classList.remove('border-charcoal/20');
+
+  updateCheckoutTotals();
+}
+
+/* Payment toggle */
+document.querySelectorAll('input[name="payment"]').forEach(r => {
+  r.addEventListener('change', () => {
+    document.getElementById('tf-info').style.display =
+      r.value === 'Transfer Bank' ? 'block' : 'none';
+  });
+});
+
+/* Promo */
+function applyPromo(inputId) {
+  const code = document.getElementById(inputId).value.trim().toUpperCase();
+  const msgEl = document.getElementById(inputId === 'promo-d' ? 'promo-d-msg' : 'promo-m-msg');
+
+  if (!code) { showMsg(msgEl,'Masukkan kode promo','error'); return; }
+
+  if (PROMO_CODES[code]) {
+    const pct = PROMO_CODES[code];
+    const sub = cart.reduce((s,i) => s + i.price*i.qty, 0);
+    discount     = Math.round(sub * pct / 100);
+    promoApplied = code;
+    showMsg(msgEl, `Promo "${code}" berhasil! Diskon ${pct}%`, 'success');
+    updateCheckoutTotals();
+  } else {
+    discount     = 0;
+    promoApplied = '';
+    showMsg(msgEl, 'Kode promo tidak valid', 'error');
+    updateCheckoutTotals();
+  }
+}
+
+function showMsg(el, msg, type) {
+  el.textContent = msg;
+  el.className   = 'text-[11px] mt-1.5 ' + (type==='success' ? 'text-emerald-700' : 'text-red-500');
+  el.classList.remove('hidden');
+}
+
+/* ============================================================
+   PLACE ORDER — EmailJS + WhatsApp
+   ============================================================ */
+async function placeOrder() {
+  /* ---- Validation ---- */
+  const name     = document.getElementById('co-name').value.trim();
+  const email    = document.getElementById('co-email').value.trim();
+  const phone    = document.getElementById('co-phone').value.trim();
+  const address  = document.getElementById('co-address').value.trim();
+  const city     = document.getElementById('co-city').value.trim();
+  const postal   = document.getElementById('co-postal').value.trim();
+  const province = document.getElementById('co-province').value;
+  const notes    = document.getElementById('co-notes').value.trim();
+  const payment  = document.querySelector('input[name="payment"]:checked')?.value || 'Transfer Bank';
+
+  if (!name || !email || !phone || !address || !city) {
+    showToast('Mohon lengkapi semua data wajib', 'error');
+    return;
+  }
+
+  /* ---- Loading state ---- */
+  const btn     = document.getElementById('place-order-btn');
+  const btnTxt  = document.getElementById('btn-order-text');
+  const spinner = document.getElementById('btn-order-spinner');
+  btn.disabled  = true;
+  btnTxt.textContent = 'Memproses...';
+  spinner.classList.remove('hidden');
+
+  /* ---- Build order data ---- */
+  const orderId   = 'VNT-' + Date.now().toString(36).toUpperCase();
+  const orderDate = new Date().toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  const sub       = cart.reduce((s,i) => s + i.price*i.qty, 0);
+  const grand     = Math.max(0, sub + shippingCost - discount);
+
+  const fullAddress = `${address}, ${city}${postal ? ' ' + postal : ''}, ${province}`;
+
+  /* Text list of items */
+  const itemsText = cart.map(i =>
+    `• ${i.name} (${i.qty}x) = ${fmt(i.price * i.qty)}`
+  ).join('\n');
+
+  /* HTML list for email template */
+  const itemsHTML = cart.map(i =>
+    `<tr>
+       <td style="padding:6px 12px">${i.name}</td>
+       <td style="padding:6px 12px;text-align:center">${i.qty}</td>
+       <td style="padding:6px 12px;text-align:right">${fmt(i.price)}</td>
+       <td style="padding:6px 12px;text-align:right">${fmt(i.price*i.qty)}</td>
+     </tr>`
+  ).join('');
+
+  /* ---- EmailJS params ---- */
+  const emailParams = {
+    order_id       : orderId,
+    order_date     : orderDate,
+    customer_name  : name,
+    customer_email : email,
+    customer_phone : phone,
+    customer_address: fullAddress,
+    items_detail   : itemsHTML,   // HTML table rows
+    items_text     : itemsText,   // Plain text fallback
+    subtotal       : fmt(sub),
+    shipping_cost  : fmt(shippingCost),
+    shipping_method: shippingLabel,
+    discount       : discount > 0 ? fmt(discount) : '-',
+    promo_code     : promoApplied || '-',
+    grand_total    : fmt(grand),
+    payment_method : payment,
+    notes          : notes || '-',
+  };
+
+  /* ---- WhatsApp message ---- */
+  const waMsg = encodeURIComponent(
+`Halo VNTRD! Saya mau konfirmasi pesanan 🛍️
+
+*ID Pesanan:* ${orderId}
+*Tanggal:* ${orderDate}
+
+*Detail Pesanan:*
+${itemsText}
+
+*Subtotal:*    ${fmt(sub)}
+*Ongkir (${shippingLabel}):* ${fmt(shippingCost)}
+${discount>0 ? `*Diskon (${promoApplied}):* -${fmt(discount)}\n` : ''}*TOTAL:*       *${fmt(grand)}*
+
+*Pembayaran:* ${payment}
+
+*Pengiriman ke:*
+${name}
+${phone}
+${fullAddress}
+${notes ? '\n*Catatan:* ' + notes : ''}
+
+Mohon konfirmasinya, terima kasih! 🙏`
+  );
+
+  const waURL = `https://wa.me/${ADMIN_WA_NUMBER}?text=${waMsg}`;
+
+  /* ---- Send email ---- */
+  try {
+    if (EMAILJS_PUBLIC_KEY !== 'YOUR_PUBLIC_KEY') {
+      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, emailParams);
+    }
+    // Email success — continue regardless (WA still sent)
+  } catch(err) {
+    console.warn('EmailJS error (continuing):', err);
+  }
+
+  /* ---- Update success page ---- */
+  document.getElementById('suc-order-id').textContent = '#' + orderId;
+  document.getElementById('suc-name').textContent = 'Terima kasih, ' + name + '!';
+  document.getElementById('wa-confirm-link').href = waURL;
+
+  /* ---- Update WA float button ---- */
+  document.getElementById('wa-float').href = waURL;
+
+  /* ---- Clear cart ---- */
+  cart        = [];
+  discount    = 0;
+  promoApplied= '';
+  saveCart();
+  updateCartUI();
+
+  /* ---- Show success page ---- */
+  showPage('success');
+
+  /* ---- Auto-open WhatsApp ---- */
+  setTimeout(() => { window.open(waURL, '_blank'); }, 800);
+
+  /* ---- Reset button (for next time) ---- */
+  btn.disabled = false;
+  btnTxt.textContent = 'Buat Pesanan →';
+  spinner.classList.add('hidden');
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(function init() {
+  // Set default WA float href
+  document.getElementById('wa-float').href =
+    `https://wa.me/${ADMIN_WA_NUMBER}?text=Halo%20VNTRD!%20Saya%20ingin%20bertanya%20tentang%20produk.`;
+
+  // Check if already logged in
+  if (currentUser) {
+    updateUserUI();
+    showPage('home');
+    renderProducts();
+    updateCartUI();
+  } else {
+    // Stay on auth page, hide navbar & WA
+    document.getElementById('navbar').classList.add('hidden');
+    document.getElementById('wa-float').style.display = 'none';
+    renderProducts(); // pre-render for later
+  }
+
+  // Init first shipping dot
+  const firstDot = document.querySelector('.ship-dot');
+  if (firstDot) { firstDot.style.opacity='1'; }
+})();
+
+// Close user menu when clicking elsewhere
+document.addEventListener('click', e => {
+  const menu = document.getElementById('user-menu');
+  const btn  = document.getElementById('user-avatar-btn');
+  if (!menu.contains(e.target) && !btn.contains(e.target)) closeUserMenu();
+});
+</script>
+</body>
+</html>
